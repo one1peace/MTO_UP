@@ -2,30 +2,7 @@
 
 **REV · OPC · MTO** 3가지 공식 메일 양식을 엑셀 1개 파일로 통합 관리하고 자동 생성하는 도구입니다.
 
-## 🚀 GitHub Pages 배포 방법
-
-### 1단계 — 레포지토리 생성
-```
-GitHub에서 새 레포지토리 생성 (예: step-mail-tool)
-Public으로 설정
-```
-
-### 2단계 — 파일 업로드
-```
-index.html          ← 메인 Tool 페이지
-공통입력양식.xlsx   ← 입력 템플릿 (사용자가 다운로드)
-README.md           ← 이 파일
-```
-
-### 3단계 — GitHub Pages 활성화
-```
-레포지토리 Settings → Pages
-Source: Deploy from a branch
-Branch: main / (root)
-Save 클릭
-```
-
-### 4단계 — 접속 URL
+## 🚀 접속 URL
 ```
 https://one1peace.github.io/MTO_UP/
 ```

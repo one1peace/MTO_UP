@@ -27,7 +27,7 @@ Save 클릭
 
 ### 4단계 — 접속 URL
 ```
-https://{username}.github.io/{repository-name}/
+https://one1peace.github.io/MTO_UP/
 ```
 
 ---

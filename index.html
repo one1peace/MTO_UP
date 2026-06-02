@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 완료 메일 생성 Tool</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1c2128;
+    --border: #30363d;
+    --border-bright: #444c56;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --text-muted: #484f58;
+    --rev: #58a6ff;
+    --rev-dim: #1c3a6e;
+    --opc: #3fb950;
+    --opc-dim: #1a3d25;
+    --mto: #d2a8ff;
+    --mto-dim: #3d2063;
+    --accent: #f78166;
+    --yellow: #e3b341;
+    --yellow-dim: #3a2e10;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--rev), var(--mto));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .header h1 { font-size: 18px; font-weight: 700; color: var(--text); }
+  .header p { font-size: 12px; color: var(--text-dim); margin-top: 1px; }
+  .header-badge {
+    font-size: 11px; color: var(--text-dim);
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 4px 12px; border-radius: 20px;
+  }
+
+  /* LAYOUT */
+  .container { max-width: 1400px; margin: 0 auto; padding: 28px 32px; }
+
+  /* UPLOAD ZONE */
+  .upload-section { margin-bottom: 28px; }
+  .upload-zone {
+    border: 2px dashed var(--border-bright);
+    border-radius: var(--radius);
+    padding: 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--rev);
+    background: rgba(88, 166, 255, 0.05);
+  }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-icon { font-size: 40px; margin-bottom: 12px; }
+  .upload-zone h2 { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .upload-zone p { font-size: 13px; color: var(--text-dim); }
+  .upload-zone .hint {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 14px; padding: 6px 16px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; font-size: 12px; color: var(--text-dim);
+  }
+  .upload-success {
+    display: none;
+    background: rgba(63, 185, 80, 0.1);
+    border: 1px solid var(--opc);
+    border-radius: var(--radius);
+    padding: 16px 24px;
+    align-items: center; gap: 12px;
+  }
+  .upload-success.show { display: flex; }
+  .upload-success .file-name { font-weight: 600; color: var(--opc); }
+  .upload-success .file-info { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+
+  /* DOWNLOAD TEMPLATE */
+  .template-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 20px;
+    background: var(--yellow-dim); border: 1px solid var(--yellow);
+    color: var(--yellow); border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    text-decoration: none; transition: all 0.2s;
+    margin-top: 14px;
+  }
+  .template-btn:hover { background: rgba(227, 179, 65, 0.2); }
+
+  /* TABS */
+  .tabs {
+    display: flex; gap: 4px; margin-bottom: 20px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 6px;
+  }
+  .tab {
+    flex: 1; padding: 10px 20px; border-radius: var(--radius-sm);
+    border: none; cursor: pointer; font-family: inherit;
+    font-size: 14px; font-weight: 600; transition: all 0.2s;
+    background: transparent; color: var(--text-dim);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .tab:hover { background: var(--surface2); color: var(--text); }
+  .tab.rev.active { background: var(--rev-dim); color: var(--rev); border: 1px solid rgba(88,166,255,0.3); }
+  .tab.opc.active { background: var(--opc-dim); color: var(--opc); border: 1px solid rgba(63,185,80,0.3); }
+  .tab.mto.active { background: var(--mto-dim); color: var(--mto); border: 1px solid rgba(210,168,255,0.3); }
+  .tab-badge {
+    font-size: 10px; padding: 1px 7px;
+    border-radius: 10px; font-weight: 700;
+  }
+  .tab.rev .tab-badge { background: rgba(88,166,255,0.2); color: var(--rev); }
+  .tab.opc .tab-badge { background: rgba(63,185,80,0.2); color: var(--opc); }
+  .tab.mto .tab-badge { background: rgba(210,168,255,0.2); color: var(--mto); }
+
+  /* PANEL */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* FORM CARD */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+  .card-header {
+    padding: 14px 20px;
+    display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600; font-size: 14px;
+  }
+  .card-header.rev { background: linear-gradient(90deg, var(--rev-dim), transparent); color: var(--rev); }
+  .card-header.opc { background: linear-gradient(90deg, var(--opc-dim), transparent); color: var(--opc); }
+  .card-header.mto { background: linear-gradient(90deg, var(--mto-dim), transparent); color: var(--mto); }
+  .card-header.common { background: linear-gradient(90deg, rgba(255,255,255,0.04), transparent); color: var(--text); }
+  .card-body { padding: 20px; }
+
+  /* FORM GRID */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .form-grid.cols-1 { grid-template-columns: 1fr; }
+  .span-2 { grid-column: span 2; }
+  .span-3 { grid-column: span 3; }
+
+  .field label {
+    display: block; font-size: 12px; font-weight: 600;
+    color: var(--text-dim); margin-bottom: 6px; letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .field input, .field textarea, .field select {
+    width: 100%; padding: 9px 13px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text);
+    font-family: inherit; font-size: 13px;
+    transition: border-color 0.15s;
+    outline: none;
+  }
+  .field input:focus, .field textarea:focus, .field select:focus {
+    border-color: var(--rev);
+    box-shadow: 0 0 0 3px rgba(88,166,255,0.1);
+  }
+  .field textarea { resize: vertical; min-height: 80px; }
+  .field .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+
+  /* TABLE INPUT (MTO layers) */
+  .layer-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .layer-table th {
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 8px 12px; text-align: left; font-weight: 600;
+    color: var(--text-dim); font-size: 12px;
+  }
+  .layer-table td {
+    border: 1px solid var(--border); padding: 4px;
+  }
+  .layer-table td input {
+    width: 100%; padding: 7px 10px;
+    background: transparent; border: none;
+    color: var(--text); font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; outline: none;
+  }
+  .layer-table td input:focus { background: rgba(88,166,255,0.05); }
+  .layer-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .seeds-select {
+    width: 100%; padding: 7px 8px;
+    background: transparent; border: none;
+    color: var(--text); font-size: 13px;
+    outline: none; cursor: pointer;
+  }
+
+  .add-row-btn {
+    margin-top: 10px; padding: 7px 16px;
+    background: transparent; border: 1px dashed var(--border-bright);
+    border-radius: var(--radius-sm); color: var(--text-dim);
+    font-size: 12px; cursor: pointer; transition: all 0.15s;
+    font-family: inherit;
+  }
+  .add-row-btn:hover { border-color: var(--text-dim); color: var(--text); }
+
+  /* OUTPUT */
+  .output-section { margin-top: 8px; }
+  .output-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    border-bottom: none;
+  }
+  .output-title { font-size: 13px; font-weight: 600; color: var(--text-dim); }
+  .output-actions { display: flex; gap: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 16px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); font-family: inherit;
+    transition: all 0.15s;
+  }
+  .btn-copy { background: var(--surface2); color: var(--text); }
+  .btn-copy:hover { border-color: var(--text-dim); }
+  .btn-copy.copied { background: var(--opc-dim); border-color: var(--opc); color: var(--opc); }
+  .btn-gen.rev { background: var(--rev-dim); border-color: var(--rev); color: var(--rev); }
+  .btn-gen.opc { background: var(--opc-dim); border-color: var(--opc); color: var(--opc); }
+  .btn-gen.mto { background: var(--mto-dim); border-color: var(--mto); color: var(--mto); }
+  .btn-gen:hover { opacity: 0.8; }
+
+  .output-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 0 0 var(--radius) var(--radius);
+    padding: 24px;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 13.5px;
+    line-height: 1.9;
+    white-space: pre-wrap;
+    color: var(--text);
+    min-height: 200px;
+    max-height: 600px;
+    overflow-y: auto;
+  }
+  .output-placeholder {
+    color: var(--text-muted);
+    font-style: italic;
+    text-align: center;
+    padding: 40px;
+  }
+
+  /* STATUS BADGE */
+  .status { 
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;
+  }
+  .status.loaded { background: var(--opc-dim); color: var(--opc); border: 1px solid rgba(63,185,80,0.3); }
+
+  /* DIVIDER */
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 20px;
+    font-size: 13px; font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    transform: translateY(80px); opacity: 0;
+    transition: all 0.3s; z-index: 999;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: var(--opc); color: var(--opc); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo">📬</div>
+    <div>
+      <h1>Step 완료 메일 생성 Tool</h1>
+      <p>REV · OPC · MTO 양식 자동 생성기</p>
+    </div>
+  </div>
+  <span class="header-badge">v1.0 · GitHub Pages</span>
+</div>
+
+<div class="container">
+
+  <!-- UPLOAD SECTION -->
+  <div class="upload-section">
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept=".xlsx,.xls" onchange="loadExcel(this.files[0])">
+      <div class="upload-icon">📂</div>
+      <h2>공통입력양식 엑셀 파일을 업로드하세요</h2>
+      <p>클릭하거나 파일을 여기에 드래그 & 드롭하세요</p>
+      <div class="hint">📄 .xlsx / .xls 지원</div>
+    </div>
+    <div class="upload-success" id="uploadSuccess">
+      <span style="font-size:24px">✅</span>
+      <div>
+        <div class="file-name" id="uploadFileName"></div>
+        <div class="file-info" id="uploadFileInfo"></div>
+      </div>
+    </div>
+    <a href="#" class="template-btn" onclick="downloadTemplate(); return false;">
+      ⬇ 공통입력양식 엑셀 템플릿 다운로드
+    </a>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab rev active" onclick="switchTab('rev')">
+      📋 REV 양식 <span class="tab-badge">Revision</span>
+    </button>
+    <button class="tab opc" onclick="switchTab('opc')">
+      🔵 OPC 양식 <span class="tab-badge">OPC</span>
+    </button>
+    <button class="tab mto" onclick="switchTab('mto')">
+      🟣 MTO 양식 <span class="tab-badge">MTO</span>
+    </button>
+  </div>
+
+  <!-- ==================== REV PANEL ==================== -->
+  <div class="panel active" id="panel-rev">
+
+    <!-- 공통 -->
+    <div class="card">
+      <div class="card-header common">🔹 공통 기본정보</div>
+      <div class="card-body">
+        <div class="form-grid cols-3">
+          <div class="field">
+            <label>Device</label>
+            <input type="text" id="rev_device" placeholder="ex) 12GLPDDR5_VLG">
+          </div>
+          <div class="field">
+            <label>Process</label>
+            <input type="text" id="rev_process" placeholder="ex) D1b">
+          </div>
+          <div class="field">
+            <label>설계 REV. (Library)</label>
+            <input type="text" id="rev_lib_rev" placeholder="ex) L45_S10">
+          </div>
+          <div class="field">
+            <label>DB 작업자</label>
+            <input type="text" id="rev_db_worker" placeholder="ex) DRAM설계팀 OOO">
+          </div>
+          <div class="field">
+            <label>RECN</label>
+            <input type="text" id="rev_recn" placeholder="ex) 신규">
+          </div>
+          <div class="field">
+            <label>업로드 일정</label>
+            <input type="text" id="rev_upload_date" placeholder="ex) 3월30일 / HBM: 3월29일 (D-1)">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REV 전용 -->
+    <div class="card">
+      <div class="card-header rev">📋 REV 전용 — DB · Library 정보</div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="field">
+            <label>Base lib.</label>
+            <input type="text" id="rev_base_lib" class="mono" placeholder="ex) D1B_12GLPDDR5_VLG_L42_S09_190CH_260210">
+          </div>
+          <div class="field">
+            <label>New lib.</label>
+            <input type="text" id="rev_new_lib" class="mono" placeholder="ex) D1B_12GLPDDR5_VLG_L45_S10_32EH_260410">
+          </div>
+          <div class="field span-2">
+            <label>Base Stream 경로</label>
+            <input type="text" id="rev_base_stream" class="mono" placeholder="ex) TOOLING_VLG/VERIFY/L42_S09/260210_19.0CH/VL_MAIN/0_DATA">
+          </div>
+          <div class="field span-2">
+            <label>TEMP RUN (DB 작업용) — 상세히 기재 필수</label>
+            <textarea id="rev_temp_run_db" class="mono" placeholder="ex) Base db의 TEMP runset 적용점 상세히 기재"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VERIFY MAIN -->
+    <div class="card">
+      <div class="card-header rev">🔍 VERIFY (MAIN) 경로</div>
+      <div class="card-body">
+        <div class="form-grid cols-1">
+          <div class="field">
+            <label>LVS 경로</label>
+            <input type="text" id="rev_lvs" class="mono" placeholder="ex) /user/l512gvl00/TOOLING_VLG/VERIFY/L45_S10/.../1_LVS">
+          </div>
+          <div class="field">
+            <label>DRC 경로</label>
+            <input type="text" id="rev_drc" class="mono" placeholder="ex) /user/l512gvl00/TOOLING_VLG/VERIFY/L45_S10/.../2_DRC">
+          </div>
+          <div class="field">
+            <label>LVL 경로</label>
+            <input type="text" id="rev_lvl" class="mono" placeholder="ex) /user/l512gvl00/TOOLING_VLG/VERIFY/L45_S10/.../3_LVL">
+          </div>
+          <div class="field">
+            <label>TEMP RUN (Verify MAIN) — 상세히 기재 필수</label>
+            <textarea id="rev_temp_run_verify" class="mono" placeholder="ex) /user/hbm28gwn00/VERIFY/DE/WN_TT_12th/260504/ICV_runsets.flatten.rs&#10;     12차 TT로 사용했던 것 추가하여 신규 temp runset 적용"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MTO for REV -->
+    <div class="card">
+      <div class="card-header rev">⚙ MTO 정보 (REV 양식 포함)</div>
+      <div class="card-body">
+        <div id="rev_layer_table_wrap"></div>
+        <button class="add-row-btn" onclick="addLayerRow('rev')">+ 행 추가</button>
+      </div>
+    </div>
+
+    <!-- 출력 -->
+    <div class="output-section">
+      <div class="output-toolbar">
+        <span class="output-title">📨 REV 메일 본문 미리보기</span>
+        <div class="output-actions">
+          <button class="btn btn-gen rev" onclick="generateRev()">⚡ 메일 생성</button>
+          <button class="btn btn-copy" id="copyBtn_rev" onclick="copyOutput('rev')">📋 복사</button>
+        </div>
+      </div>
+      <div class="output-box" id="output-rev">
+        <div class="output-placeholder">위 내용을 입력 후 [메일 생성] 버튼을 눌러주세요.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== OPC PANEL ==================== -->
+  <div class="panel" id="panel-opc">
+
+    <div class="card">
+      <div class="card-header common">🔹 공통 기본정보</div>
+      <div class="card-body">
+        <div class="form-grid cols-3">
+          <div class="field">
+            <label>Device</label>
+            <input type="text" id="opc_device" placeholder="ex) 12GLPDDR5_VLG">
+          </div>
+          <div class="field">
+            <label>Process</label>
+            <input type="text" id="opc_process" placeholder="ex) D1b">
+          </div>
+          <div class="field">
+            <label>Library 개정번호</label>
+            <input type="text" id="opc_lib_rev" placeholder="ex) L45_S10">
+          </div>
+          <div class="field">
+            <label>Top Cell</label>
+            <input type="text" id="opc_top_cell" placeholder="ex) VL_MAIN">
+          </div>
+          <div class="field">
+            <label>Upload Date</label>
+            <input type="text" id="opc_upload_date" placeholder="ex) 4월 09일 10:34">
+          </div>
+          <div class="field">
+            <label># of Step</label>
+            <input type="text" id="opc_num_step" placeholder="ex) 1 Step(s)">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header opc">🔵 OPC 전용 — Upload 정보</div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="field span-2">
+            <label>Upload 사유</label>
+            <textarea id="opc_reason" placeholder="ex) R.L ECC개선으로 mn0 소자 n → mn 으로 변경 (3.2 Layer)"></textarea>
+          </div>
+          <div class="field">
+            <label>개정 前 (이전 Step)</label>
+            <input type="text" id="opc_prev_step" placeholder="ex) 3.2DH">
+          </div>
+          <div class="field">
+            <label>Upload Step (개정 後)</label>
+            <input type="text" id="opc_upload_step" placeholder="ex) 3.2EH">
+          </div>
+          <div class="field">
+            <label>Base Step</label>
+            <input type="text" id="opc_base_step" placeholder="ex) (비어있으면 공란)">
+          </div>
+          <div class="field">
+            <label>PSM Layer 포함 여부</label>
+            <select id="opc_psm">
+              <option value="">선택</option>
+              <option value="O">O (포함)</option>
+              <option value="X">X (미포함)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Upload Date (PSM 해당 날짜)</label>
+            <input type="text" id="opc_psm_date" placeholder="ex) 4월 09일 10:34">
+          </div>
+          <div class="field">
+            <label>설계 (O/X)</label>
+            <select id="opc_design">
+              <option value="">선택</option>
+              <option value="O">O</option>
+              <option value="X">X</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>TEG 변경 여부</label>
+            <select id="opc_teg">
+              <option value="">선택</option>
+              <option value="O">O (변경)</option>
+              <option value="X">X (미변경)</option>
+            </select>
+          </div>
+          <div class="field span-2">
+            <label>Library History LINK</label>
+            <input type="text" id="opc_lib_link" placeholder="ex) https://...">
+          </div>
+          <div class="field span-2">
+            <label>Verify 특이사항</label>
+            <textarea id="opc_verify_note" placeholder="ex) 없음 / 특이사항 기재"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="output-section">
+      <div class="output-toolbar">
+        <span class="output-title">📨 OPC 메일 본문 미리보기</span>
+        <div class="output-actions">
+          <button class="btn btn-gen opc" onclick="generateOpc()">⚡ 메일 생성</button>
+          <button class="btn btn-copy" id="copyBtn_opc" onclick="copyOutput('opc')">📋 복사</button>
+        </div>
+      </div>
+      <div class="output-box" id="output-opc">
+        <div class="output-placeholder">위 내용을 입력 후 [메일 생성] 버튼을 눌러주세요.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MTO PANEL ==================== -->
+  <div class="panel" id="panel-mto">
+
+    <div class="card">
+      <div class="card-header common">🔹 공통 기본정보</div>
+      <div class="card-body">
+        <div class="form-grid cols-3">
+          <div class="field">
+            <label>Device</label>
+            <input type="text" id="mto_device" placeholder="ex) 32GDDR5_VZH">
+          </div>
+          <div class="field">
+            <label>Process</label>
+            <input type="text" id="mto_process" placeholder="ex) D1b">
+          </div>
+          <div class="field">
+            <label>RECN</label>
+            <input type="text" id="mto_recn" placeholder="ex) 신규">
+          </div>
+          <div class="field">
+            <label>귀속부서</label>
+            <input type="text" id="mto_dept" placeholder="ex) DRAM 설계1팀">
+          </div>
+          <div class="field">
+            <label>MTO Date</label>
+            <input type="text" id="mto_date" placeholder="ex) 4월 10일 11:11">
+          </div>
+          <div class="field">
+            <label>진행률</label>
+            <input type="text" id="mto_progress" placeholder="ex) 9/9 (100.00%)">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header mto">🟣 MTO 전용 정보</div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="field span-2">
+            <label>MTO 사유</label>
+            <textarea id="mto_reason" placeholder="ex) TSV 신규"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header mto">📊 Layer 정보</div>
+      <div class="card-body">
+        <div id="mto_layer_table_wrap"></div>
+        <button class="add-row-btn" onclick="addLayerRow('mto')">+ 행 추가</button>
+      </div>
+    </div>
+
+    <div class="output-section">
+      <div class="output-toolbar">
+        <span class="output-title">📨 MTO 메일 본문 미리보기</span>
+        <div class="output-actions">
+          <button class="btn btn-gen mto" onclick="generateMto()">⚡ 메일 생성</button>
+          <button class="btn btn-copy" id="copyBtn_mto" onclick="copyOutput('mto')">📋 복사</button>
+        </div>
+      </div>
+      <div class="output-box" id="output-mto">
+        <div class="output-placeholder">위 내용을 입력 후 [메일 생성] 버튼을 눌러주세요.</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ======================== STATE ========================
+const layerData = { rev: [], mto: [] };
+
+// ======================== INIT ========================
+document.addEventListener('DOMContentLoaded', () => {
+  buildLayerTable('rev');
+  buildLayerTable('mto');
+  setupDragDrop();
+});
+
+function setupDragDrop() {
+  const zone = document.getElementById('uploadZone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) loadExcel(file);
+  });
+}
+
+// ======================== TAB ========================
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelector(`.tab.${tab}`).classList.add('active');
+  document.getElementById(`panel-${tab}`).classList.add('active');
+}
+
+// ======================== LAYER TABLE ========================
+function buildLayerTable(type, rows = []) {
+  const wrap = document.getElementById(`${type}_layer_table_wrap`);
+  layerData[type] = rows.length ? rows : [{ mask: '', layer: '', tooling: '', seeds: 'O', comment: '' }];
+  renderLayerTable(type);
+}
+
+function renderLayerTable(type) {
+  const wrap = document.getElementById(`${type}_layer_table_wrap`);
+  const showTooling = (type === 'rev');
+  wrap.innerHTML = `
+    <table class="layer-table">
+      <thead><tr>
+        <th style="width:36px">No.</th>
+        <th style="width:18%">Mask ID (PSM 포함)</th>
+        <th style="width:14%">Layer</th>
+        ${showTooling ? '<th>Tooling 경로</th>' : ''}
+        <th style="width:80px">SEEDS</th>
+        <th style="width:22%">특이사항 Comment</th>
+        <th style="width:32px"></th>
+      </tr></thead>
+      <tbody id="${type}_layer_tbody">
+      </tbody>
+    </table>`;
+  const tbody = document.getElementById(`${type}_layer_tbody`);
+  layerData[type].forEach((row, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="text-align:center;color:var(--text-dim);font-size:12px;padding:8px">${i+1}</td>
+      <td><input type="text" value="${row.mask||''}" oninput="updateLayer('${type}',${i},'mask',this.value)" placeholder="ex) 3.2EH"></td>
+      <td><input type="text" value="${row.layer||''}" oninput="updateLayer('${type}',${i},'layer',this.value)" placeholder="ex) NORMAL_VTN"></td>
+      ${showTooling ? `<td><input type="text" value="${row.tooling||''}" oninput="updateLayer('${type}',${i},'tooling',this.value)" placeholder="/user/..."></td>` : ''}
+      <td>
+        <select class="seeds-select" onchange="updateLayer('${type}',${i},'seeds',this.value)">
+          <option value="O" ${(row.seeds||'O')==='O'?'selected':''}>O</option>
+          <option value="X" ${(row.seeds||'O')==='X'?'selected':''}>X</option>
+          <option value="-" ${(row.seeds||'O')==='-'?'selected':''}>-</option>
+        </select>
+      </td>
+      <td><input type="text" value="${row.comment||''}" oninput="updateLayer('${type}',${i},'comment',this.value)" placeholder="특이사항"></td>
+      <td style="text-align:center">
+        <button onclick="removeLayer('${type}',${i})" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:4px" title="삭제">×</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function updateLayer(type, i, key, val) { layerData[type][i][key] = val; }
+
+function addLayerRow(type) {
+  layerData[type].push({ mask: '', layer: '', tooling: '', seeds: 'O', comment: '' });
+  renderLayerTable(type);
+}
+
+function removeLayer(type, i) {
+  if (layerData[type].length <= 1) return;
+  layerData[type].splice(i, 1);
+  renderLayerTable(type);
+}
+
+// ======================== EXCEL LOAD ========================
+function loadExcel(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'binary' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      // Map Excel rows to fields (row 3~5 = basic info, row 8~18 = REV, row 21~29 = OPC, row 32~44 = MTO)
+      // Col B=1, C=2, D=3, E=4, F=5, G=6 (0-indexed)
+      const g = (r, c) => (data[r] && data[r][c] !== undefined) ? String(data[r][c]).trim() : '';
+
+      // Common (rows 2-4 = index 2,3,4)
+      const device = g(2,2); const process = g(2,4); const libRev = g(2,6);
+      const uploadDate = g(3,2); const recn = g(3,4); const dept = g(3,6);
+      const dbWorker = g(4,2); const mtoDate = g(4,4); const topCell = g(4,6);
+
+      // REV fields (rows 7-17 = index 7..17)
+      setVal('rev_device', device); setVal('rev_process', process); setVal('rev_lib_rev', libRev);
+      setVal('rev_upload_date', g(7,2)); setVal('rev_db_worker', dbWorker); setVal('rev_recn', recn);
+      setVal('rev_base_lib', g(8,2)); setVal('rev_new_lib', g(9,2));
+      setVal('rev_base_stream', g(10,2)); setVal('rev_temp_run_db', g(11,2));
+      setVal('rev_lvs', g(13,2)); setVal('rev_drc', g(14,2)); setVal('rev_lvl', g(15,2));
+      setVal('rev_temp_run_verify', g(16,2));
+
+      // OPC fields (rows 19-28 = index 19..28)
+      setVal('opc_device', device); setVal('opc_process', process); setVal('opc_lib_rev', libRev);
+      setVal('opc_top_cell', topCell); setVal('opc_upload_date', uploadDate);
+      setVal('opc_reason', g(20,2)); setVal('opc_prev_step', g(22,2));
+      setVal('opc_upload_step', g(22,4)); setVal('opc_base_step', g(23,2));
+      setVal('opc_num_step', g(23,4));
+      setVal('opc_lib_link', g(25,2)); setVal('opc_verify_note', g(26,2));
+
+      // MTO fields
+      setVal('mto_device', device); setVal('mto_process', process);
+      setVal('mto_recn', recn); setVal('mto_dept', dept);
+      setVal('mto_date', mtoDate);
+      setVal('mto_reason', g(31,2)); setVal('mto_progress', g(32,2));
+
+      // Layer rows (index 33..42)
+      const revLayers = [], mtoLayers = [];
+      for (let r = 33; r <= 42; r++) {
+        const mask = g(r, 2), layer = g(r, 3), tooling = g(r, 4), seeds = g(r, 5) || 'O', comment = g(r, 6);
+        if (mask || layer) {
+          revLayers.push({ mask, layer, tooling, seeds, comment });
+          mtoLayers.push({ mask, layer, tooling, seeds, comment });
+        }
+      }
+      if (revLayers.length) { layerData.rev = revLayers; renderLayerTable('rev'); }
+      if (mtoLayers.length) { layerData.mto = mtoLayers; renderLayerTable('mto'); }
+
+      document.getElementById('uploadZone').style.display = 'none';
+      const succ = document.getElementById('uploadSuccess');
+      succ.classList.add('show');
+      document.getElementById('uploadFileName').textContent = file.name;
+      document.getElementById('uploadFileInfo').textContent = `로드 완료 · ${data.length}행 처리됨`;
+      showToast('✅ 엑셀 파일이 성공적으로 로드되었습니다.', 'success');
+    } catch(err) {
+      showToast('⚠ 파일 로드 실패: ' + err.message);
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+function setVal(id, val) {
+  const el = document.getElementById(id);
+  if (!el || !val) return;
+  el.value = val;
+}
+
+// ======================== GENERATORS ========================
+function v(id) { return (document.getElementById(id)?.value || '').trim(); }
+
+function generateRev() {
+  const layers = layerData.rev;
+  const layerRows = layers.filter(r => r.mask || r.layer).map(r =>
+    `  ┃ ${pad(r.mask,14)} ┃ ${pad(r.layer,12)} ┃ ${r.tooling || '-'}`.trimEnd()
+  ).join('\n') || '  (Layer 정보 없음)';
+
+  const layerHeader = `  ┃ ${'Mask ID (PSM 포함)'.padEnd(14)} ┃ ${'Layer'.padEnd(12)} ┃ Tooling 경로`;
+  const layerSep = `  ┠${'─'.repeat(16)}┼${'─'.repeat(14)}┼${'─'.repeat(40)}`;
+
+  const text = `안녕하세요. DRAM 설계팀입니다.
+
+아래와 같이 Step 작업이 완료되어 안내드립니다.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ 제품 정보
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  • Device       : ${v('rev_device') || '─'}
+  • Process      : ${v('rev_process') || '─'}
+  • 설계 REV.    : ${v('rev_lib_rev') || '─'}
+  • DB 작업자    : ${v('rev_db_worker') || '─'}
+  • RECN         : ${v('rev_recn') || '─'}
+  • 업로드 일정  : ${v('rev_upload_date') || '─'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ DB · Library 정보
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  • Base lib.    : ${v('rev_base_lib') || '─'}
+  • New lib.     : ${v('rev_new_lib') || '─'}
+  • Base Stream  : ${v('rev_base_stream') || '─'}
+
+  ▶ TEMP RUN (DB):
+    ${v('rev_temp_run_db') || '─'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ VERIFY (MAIN) 경로
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  • LVS : ${v('rev_lvs') || '─'}
+  • DRC : ${v('rev_drc') || '─'}
+  • LVL : ${v('rev_lvl') || '─'}
+
+  ▶ TEMP RUN (Verify):
+    ${(v('rev_temp_run_verify') || '─').replace(/\n/g, '\n    ')}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ MTO Layer 정보
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${layerHeader}
+${layerSep}
+${layerRows}
+
+확인 후 검토 부탁드립니다.
+감사합니다.`;
+
+  document.getElementById('output-rev').textContent = text;
+}
+
+function generateOpc() {
+  const text = `안녕하세요. DRAM 설계팀입니다.
+
+아래와 같이 OPC Step 업로드 작업이 완료되어 안내드립니다.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ 제품 정보
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  • Device            : ${v('opc_device') || '─'}
+  • Process           : ${v('opc_process') || '─'}
+  • Library 개정번호  : ${v('opc_lib_rev') || '─'}
+  • Top Cell          : ${v('opc_top_cell') || '─'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ Upload 정보
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  • Upload 사유       : ${(v('opc_reason') || '─').replace(/\n/g, '\n                      ')}
+  • 개정 前           : ${v('opc_prev_step') || '─'}
+  • Upload Step (後)  : ${v('opc_upload_step') || '─'}
+  • Base Step         : ${v('opc_base_step') || '─'}
+  • # of Step         : ${v('opc_num_step') || '─'}
+  • Upload Date       : ${v('opc_upload_date') || '─'}
+  • PSM Layer 포함    : ${v('opc_psm') || '─'}
+  • 설계              : ${v('opc_design') || '─'}
+  • TEG 변경          : ${v('opc_teg') || '─'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ Library 정보
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  • Library History   : ${v('opc_lib_link') || '─'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ Verify 특이사항
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ${(v('opc_verify_note') || '없음').replace(/\n/g, '\n  ')}
+
+확인 후 검토 부탁드립니다.
+감사합니다.`;
+
+  document.getElementById('output-opc').textContent = text;
+}
+
+function generateMto() {
+  const layers = layerData.mto;
+  const hasLayers = layers.some(r => r.mask || r.layer);
+
+  const hdrMask = 'Mask ID (PSM 포함)'; const hdrLayer = 'Layer';
+  const hdrSeeds = 'SEEDS'; const hdrComment = '특이사항';
+  const layerRows = hasLayers
+    ? layers.filter(r => r.mask || r.layer).map(r =>
+        `  ┃ ${pad(r.mask,20)} ┃ ${pad(r.layer,14)} ┃ ${pad(r.seeds||'O',5)} ┃ ${r.comment||'-'}`
+      ).join('\n')
+    : '  (Layer 정보 없음)';
+
+  const text = `안녕하세요. DRAM 설계팀입니다.
+
+아래와 같이 MTO 작업이 완료되어 안내드립니다.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ 제품 정보
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  • Device    : ${v('mto_device') || '─'}
+  • Process   : ${v('mto_process') || '─'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ MTO 정보
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  • 사유      : ${(v('mto_reason') || '─').replace(/\n/g, '\n              ')}
+  • 귀속부서  : ${v('mto_dept') || '─'}
+  • RECN      : ${v('mto_recn') || '─'}
+  • 진행률    : ${v('mto_progress') || '─'}
+  • MTO Date  : ${v('mto_date') || '─'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ■ Layer 정보
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ┃ ${'Mask ID (PSM 포함)'.padEnd(20)} ┃ ${'Layer'.padEnd(14)} ┃ SEEDS ┃ 특이사항
+  ┠${'─'.repeat(22)}┼${'─'.repeat(16)}┼${'─'.repeat(7)}┼${'─'.repeat(16)}
+${layerRows}
+
+확인 후 검토 부탁드립니다.
+감사합니다.`;
+
+  document.getElementById('output-mto').textContent = text;
+}
+
+function pad(str, len) { return String(str || '').padEnd(len); }
+
+// ======================== COPY ========================
+function copyOutput(type) {
+  const el = document.getElementById(`output-${type}`);
+  const text = el.textContent;
+  if (!text || el.querySelector('.output-placeholder')) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById(`copyBtn_${type}`);
+    btn.classList.add('copied');
+    btn.textContent = '✅ 복사됨';
+    setTimeout(() => { btn.classList.remove('copied'); btn.textContent = '📋 복사'; }, 2000);
+    showToast('📋 클립보드에 복사되었습니다.', 'success');
+  });
+}
+
+// ======================== TOAST ========================
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast show ${type}`;
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+// ======================== TEMPLATE DOWNLOAD ========================
+function downloadTemplate() {
+  // Generate a minimal CSV-based guide for the template
+  const link = document.createElement('a');
+  link.href = '공통입력양식.xlsx';
+  link.download = '공통입력양식_템플릿.xlsx';
+  link.click();
+  showToast('⬇ 템플릿 다운로드를 시작합니다.', 'success');
+}
+</script>
+</body>
+</html>
